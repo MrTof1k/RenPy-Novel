@@ -290,6 +290,7 @@ screen quick_menu():
             textbutton _("Сохранить") action ShowMenu('save')
             textbutton _("Б.Сохр") action QuickSave()
             textbutton _("Б.Загр") action QuickLoad()
+            textbutton "Меню" action ShowMenu("pause_menu")
             textbutton _("Опции") action ShowMenu('preferences')
 
 

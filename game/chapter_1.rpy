@@ -1,3 +1,79 @@
+# Игровые суммы первой главы, рубли.
+define chapter1_starting_cash = 1350000
+define chapter1_apartment_price = 5000000
+define chapter1_mortgage = 4000000
+define chapter1_fraud_payment = 300000
+define chapter1_lawyer_fee = 15000
+define chapter1_advance = 100000
+define chapter1_tax_payment = 390000
+define chapter1_escrow_total = (chapter1_apartment_price - chapter1_advance) * 90 // 100
+define chapter1_final_payment = chapter1_apartment_price - chapter1_advance - chapter1_escrow_total
+
+default chapter1_cash = chapter1_starting_cash
+default chapter1_status = "Поиск квартиры"
+default chapter1_documents = ["Паспорт"]
+default chapter1_risks = []
+default chapter1_mortgage_rate = 0
+default chapter1_mortgage_taken = False
+default chapter1_reserved = 0
+default chapter1_payment_due = 0
+default chapter1_utilities_updated = False
+
+init python:
+    def chapter1_rubles(amount):
+        return format(amount, ",").replace(",", " ") + " ₽"
+
+screen chapter1_hud():
+    zorder 5
+    default inventory_open = False
+
+    frame:
+        xalign 1.0
+        xoffset -18
+        ypos 18
+        xmaximum int(config.screen_width * 0.43)
+        background "#191820e8"
+        padding (16, 11)
+
+        vbox:
+            spacing 4
+            text ("Деньги: " + chapter1_rubles(chapter1_cash)) size int(gui.text_size * 0.78) color "#f1d894"
+            text ("Статус: " + chapter1_status) size int(gui.text_size * 0.72) color "#ffffff"
+
+            if chapter1_mortgage_rate:
+                $ mortgage_label = "Ипотека" if chapter1_mortgage_taken else "Одобрено"
+                text ("{}: {} · {}%".format(mortgage_label, chapter1_rubles(chapter1_mortgage), chapter1_mortgage_rate)) size int(gui.text_size * 0.72) color "#a9def4"
+
+            if chapter1_reserved:
+                text ("В ячейке: " + chapter1_rubles(chapter1_reserved)) size int(gui.text_size * 0.72) color "#ffffff"
+
+            if chapter1_payment_due:
+                text ("Осталось продавцу: " + chapter1_rubles(chapter1_payment_due)) size int(gui.text_size * 0.72) color "#ffffff"
+
+            text ("Риски: " + (", ".join(chapter1_risks) or "нет")) size int(gui.text_size * 0.72) color "#ffcfb7"
+
+            textbutton ("Документы (" + str(len(chapter1_documents)) + ")"):
+                action ToggleScreenVariable("inventory_open")
+                padding (0, 4)
+                text_size int(gui.text_size * 0.72)
+                text_color "#a9def4"
+                text_hover_color "#ffffff"
+
+            if inventory_open:
+                viewport:
+                    xsize int(config.screen_width * 0.38)
+                    ysize min(len(chapter1_documents) * max(22, gui.text_size), int(config.screen_height * 0.22))
+                    mousewheel True
+                    draggable True
+                    scrollbars ("vertical" if len(chapter1_documents) * max(22, gui.text_size) > int(config.screen_height * 0.22) else None)
+
+                    vbox:
+                        spacing 4
+
+                        for document in chapter1_documents:
+                            text ("• " + document) size int(gui.text_size * 0.67) color "#e9e9f0"
+
+
 # ========================================
 # ОСНОВНАЯ ИСТОРИЯ Главы 1 (квартира)
 # ========================================
@@ -11,6 +87,17 @@ label story_kv:
     default bank_choice_index = 0
     default realtor_choice_index = 0
     default lawyer_hire = False
+
+    $ chapter1_cash = chapter1_starting_cash
+    $ chapter1_status = "Поиск квартиры"
+    $ chapter1_documents = ["Паспорт"]
+    $ chapter1_risks = []
+    $ chapter1_mortgage_rate = 0
+    $ chapter1_mortgage_taken = False
+    $ chapter1_reserved = 0
+    $ chapter1_payment_due = 0
+    $ chapter1_utilities_updated = False
+    show screen chapter1_hud
 
     $ grant_achievement("first_start")
     $ player = Character(player_name, color="#c8ffc8")
@@ -225,6 +312,9 @@ label choice_scene:
 
 label mfc_scene:
     if mfc_choice_index == 0:
+        $ chapter1_status = "Проверка собственника"
+        "После истории с предложением Дмитрия вы нашли другую квартиру за 5 000 000 ₽. Теперь проверите её документы до передачи денег."
+
         show mfc_holl with fade
         "Раз вы решили продолжить покупку вторичного жилья, нужно убедиться, что продавец действительно имеет право распоряжаться квартирой."
 
@@ -235,6 +325,7 @@ label mfc_scene:
 
         show expression player_mfc with fade
 
+        $ chapter1_documents.append("Выписка ЕГРН о продавце")
         "Спустя несколько минут документ оказывается у вас в руках."
 
         "Вы внимательно проверяете сведения."
@@ -269,12 +360,14 @@ label mfc_scene:
         mfc "Без этого безопасно завершить покупку не получится."
 
         "Вы киваете и делаете заметку."
+        $ chapter1_status = "Собственник проверен"
         
         $ mfc_choice = False
         $ lawyer_choice = True
         jump choice_scene
 
     elif mfc_choice_index == 1:
+        $ chapter1_status = "Регистрация права собственности"
         show mfc_holl_2 with fade
         "Сделка согласована, деньги в ячейке, документы подписаны."
         " Остался последний юридический шаг — регистрация права собственности в Росреестре."
@@ -296,10 +389,12 @@ label mfc_scene:
         
         menu:
             "Хорошо, но оставьте, пожалуйста, расписку, что вещи будут вывезены":
+                $ chapter1_documents.append("Расписка о вывозе вещей")
                 call screen mfc_scene_receipt
                 
             
             "Ладно, верю вам на слово":
+                $ chapter1_risks.append("Срок вывоза вещей не зафиксирован")
                 call screen mfc_scene_no_receipt_screen
 
         
@@ -386,6 +481,11 @@ label mfc_scene_9_day:
     scene expression player_document with fade
     "Через 9 дней вам приходит письмо"
     "В нем сказано, что: Право собственности зарегистрировано. Номер записи в ЕГРН: 77:01:0001234:567."
+    $ chapter1_status = "Квартира зарегистрирована"
+    $ chapter1_reserved = 0
+    $ chapter1_risks = [risk for risk in chapter1_risks if risk not in ("Условия ячейки не проверены", "Спор об условиях аванса")]
+    $ chapter1_documents.append("Выписка ЕГРН на квартиру")
+    "Банк передаёт зарезервированные деньги продавцу после регистрации."
     $ grant_achievement("homeowner")
     $ mfc_choice = False
     $ yk_choice = True
@@ -464,6 +564,7 @@ label bank_chice_C_2:
     show bank_specialist as bank_specialist at pos_far_right_inactive with dissolve
     player "Наверное, всё стандартно… не буду вникать."
 
+    $ chapter1_risks.append("Условия ячейки не проверены")
     "Вы не убедились, что доступ продавца ограничен условиями регистрации. Это создаёт риск потери денег."
     jump bank_chice_D   
 
@@ -472,8 +573,8 @@ label bank_chice_D:
 
     show expression player_backpack as player_sprite at pos_far_left_active with dissolve
     show seller_character as seller_character at pos_far_right_inactive with dissolve
-    player "И я кладу в ячейку только 90%% суммы."
-    player "Оставшиеся 10%% передам продавцу после полной переписки счетов в управляющей компании, как мы и договаривались."
+    player "После зачёта 100 000 ₽ остаётся 4 900 000 ₽. Из них 4 410 000 ₽ кладём в ячейку."
+    player "Остальные 490 000 ₽ передам после переоформления лицевого счёта в управляющей компании, как договорились."
 
     show expression player_backpack as player_sprite at pos_far_left_inactive with dissolve
     show seller_character as seller_character at pos_far_right_active with dissolve
@@ -482,6 +583,13 @@ label bank_chice_D:
     show expression player_backpack as player_sprite at pos_far_left_inactive
     show bank_specialist as seller_character at pos_far_right_active
     bankir "Отлично. Договор подписан. Срок аренды ячейки — 14 дней. Этого достаточно для регистрации."
+    $ chapter1_cash -= chapter1_escrow_total - chapter1_mortgage
+    $ chapter1_mortgage_taken = True
+    $ chapter1_reserved = chapter1_escrow_total
+    $ chapter1_payment_due = chapter1_final_payment
+    $ chapter1_documents += ["Кредитный договор", "Договор банковской ячейки", "Договор купли-продажи", "Акт приёма-передачи"]
+    $ chapter1_status = "Деньги зарезервированы"
+    "На расчёт направлены 4 000 000 ₽ по ипотеке и 410 000 ₽ из ваших сбережений."
     $bank_choice = False
     $mfc_choice = True
     $mfc_choice_index = 1
@@ -512,9 +620,13 @@ label bank_chice_A:
     show bank_specialist as bank_specialist at pos_far_right_inactive with dissolve
     player "Хорошо"
 
+    $ chapter1_mortgage_rate = 9
+    $ chapter1_status = "Ипотека предварительно одобрена"
+    $ chapter1_documents += ["Справка о доходах", "Решение банка по ипотеке"]
+    $ chapter1_risks.append("Повышенная ставка")
     $ grant_achievement("the_risk_overpayment")
     scene expression player_strit with fade
-    "Вы получаете деньги в кредит, но ставка завышена, так как вы не предоставили доказательства дополнительных доходов или не сравнили условия других банков."
+    "Банк предварительно одобрил ипотеку под 9%%. Кредитные деньги будут направлены на расчёт за квартиру после оформления договора."
     "Пора идти к риелтору"
     $ grant_achievement("approved")
     $ bank_choice = False
@@ -540,9 +652,12 @@ label bank_chice_B:
     show bank_specialist_writes as bank_specialist at pos_far_right_active with dissolve
     bankir "Давайте уточним детали»."
 
+    $ chapter1_mortgage_rate = 8
+    $ chapter1_status = "Ипотека предварительно одобрена"
+    $ chapter1_documents += ["Справка о доходах", "Решение банка по ипотеке"]
     $ grant_achievement("an_attentive_borrower")
     scene expression player_strit with fade
-    "Вы увидели, что можете претендовать на ставку 8%% вместо 9%%, экономя ~500 000 ₽ за весь срок."
+    "Банк предварительно одобрил ипотеку под 8%%. Итоговые условия будут зафиксированы в кредитном договоре."
     "Теперь иожно вернуться к риелтору"
     $ grant_achievement("approved")
     $ realtor_choice = True
@@ -574,12 +689,12 @@ label realtor_scene_0:
 
     show expression player_backpack as player_sprite at pos_far_left_active with dissolve
     show realtor_dmitriy as realtor_sprite at pos_far_right_inactive with dissolve
-    player "У меня есть 500000 руб. Что можно подобрать на данную сумму?"
+    $ available_cash = chapter1_rubles(chapter1_cash)
+    player "У меня есть [available_cash]. Что можно подобрать на эту сумму?"
 
     show realtor_dmitriy_laughter as realtor_sprite at pos_far_right_active with dissolve
     show expression player_perplexity as player_sprite at pos_far_left_inactive with dissolve
-    character_realtor "На такую сумму можно купить только собачью будку!"
-    character_realtor "Для покупки квартиры необходимо как минимум в 10 раз больше."
+    character_realtor "В вашем случае сбережений хватит на первоначальный взнос. Для покупки целиком понадобится примерно пять миллионов."
 
     show realtor_dmitriy as realtor_sprite at pos_far_right_active with dissolve 
     character_realtor "Буду искать для вас варианты, а вы думаете, где взять деньги."
@@ -588,6 +703,7 @@ label realtor_scene_0:
         "Как поступить?"
 
         "Взять кредит":
+            $ chapter1_status = "Подготовка заявки на ипотеку"
             $ bank_choice = True
             $ realtor_choice = False
             jump choice_scene
@@ -641,6 +757,7 @@ label check_documents:
     character_realtor "Ну, как хотите. Я предупредил."
 
     scene expression player_strit with fade
+    $ chapter1_status = "Сомнительное предложение отклонено"
     "Деньги удалось сохранить: покупатель не подписал сомнительных бумаг."
     "Сделка сорвалась, но всё обошлось без потерь."
     
@@ -658,6 +775,9 @@ label give_deposit:
     player "Да, квартира и правда отличная!"
     player "Слишком хороший шанс, чтобы упускать. Вот 300 000 наличными, как вы и просили."
     
+    $ chapter1_cash -= chapter1_fraud_payment
+    $ chapter1_status = "Деньги переданы риелтору"
+    $ chapter1_risks.append("Возврат аванса под вопросом")
     "Вы передаете пачку купюр. Глаза Дмитрия загораются, но он быстро берет себя в руки."
     
     show realtor_dmitriy as realtor_sprite at pos_far_right_active with dissolve
@@ -671,6 +791,7 @@ label give_deposit:
     character_realtor "Торопитесь, у меня еще встречи."
 
     scene expression player_receipt with fade
+    $ chapter1_documents.append("Расписка риелтора")
     "Он протягивает вам смятый листок. Почерк неразборчивый."
     "Подписи хозяйки нет. Печати агентства тоже нет. Только подпись Дмитрия."
 
@@ -752,7 +873,11 @@ label give_deposit:
     "Вы опускаете телефон. Руки дрожат."
     
     "Сделка сорвалась… но деньги уже не вернуть."
-    "Вы потеряли 300 000 рублей — все свои накопления."
+    $ chapter1_status = "Сделка с риелтором сорвалась"
+    if "Возврат аванса под вопросом" in chapter1_risks:
+        $ chapter1_risks.remove("Возврат аванса под вопросом")
+    $ chapter1_risks.append("Потеряно 300 000 ₽")
+    "Вы потеряли 300 000 рублей. Оставшихся сбережений ещё хватит на первоначальный взнос за квартиру за пять миллионов."
     "Расписка оказалась недействительной ловушкой."
     
     "Стресс и чувство обмана накрывают с головой. Как можно было так легко повестись на 'смешную цену'?"
@@ -824,6 +949,7 @@ label lawyer_scene:
     scene notary_bilding with fade
     
     "Офис нотариуса пахнет старой бумагой и дорогим кофе. Здесь царит атмосфера строгости и закона."
+    $ chapter1_status = "Согласование задатка"
     "После проверки документов в МФЦ и подтверждения, что продавец — реальный собственник, наступает самый важный этап."
     "Этап юридического оформления задатка и предварительного договора."
     "От того, как будут прописаны условия в этих документах, зависит, сможете ли вы вернуть деньги, если сделка сорвется по вине продавца."
@@ -835,6 +961,7 @@ label lawyer_scene:
 
         "Отдать 15.000₽ за услуги юриста":
             $ lawyer_hire = True
+            $ chapter1_cash -= chapter1_lawyer_fee
             "Вы решаете не экономить на безопасности. Лучше перестраховаться сейчас, чем потерять миллионы потом."
             
         "Справлюсь сам, зачем платить?":
@@ -909,6 +1036,11 @@ label lawyer_scene:
         seller "Ладно. Вы правы. Лучше сделать всё по закону, чем потом бегать по судам."
         seller "Давайте составим нормальный предварительный договор с условием о задатке."
 
+        $ chapter1_cash -= chapter1_advance
+        $ chapter1_documents.append("Предварительный договор с задатком")
+        $ chapter1_status = "Задаток оформлен"
+        "Вы передаёте продавцу 100 000 ₽ по предварительному договору. Эта сумма засчитывается в стоимость квартиры."
+
         $ grant_achievement("legally_savvy")
         
         scene notary_bilding with fade
@@ -952,7 +1084,12 @@ label lawyer_scene:
         seller "Я не передумаю! У меня уже билеты куплены. Не переживайте вы так."
         seller "Подписывайте, пока я добрая. Другие покупатели звонят каждые пять минут."
         
+        $ chapter1_cash -= chapter1_advance
+        $ chapter1_documents.append("Расписка продавца об авансе")
+        $ chapter1_status = "Аванс передан по расписке"
+        $ chapter1_risks.append("Спор об условиях аванса")
         "Под давлением и спешкой вы подписываете документ. Вам кажется, что всё нормально."
+        "Вы передаёте продавцу 100 000 ₽. Продавец соглашается зачесть их в стоимость квартиры, если сделка состоится."
         
         scene notary_bilding with fade
         show expression player_backpack_doc as player_sprite at pos_far_left_active with dissolve
@@ -976,6 +1113,7 @@ label fns_scene:
     "Покупка квартиры завершена."
     "Но государство позволяет вернуть часть уплаченного налога."
 
+    $ chapter1_status = "Подготовка документов для ФНС"
     "Для этого нужно подать декларацию 3-НДФЛ через портал ФНС."
 
     "Вам необходимо собрать документы и загрузить их в систему."
@@ -1034,7 +1172,14 @@ label yk_good_choice:
 
     scene yk_receipt with fade
 
+    $ chapter1_utilities_updated = True
+    $ chapter1_cash -= chapter1_payment_due
+    $ chapter1_payment_due = 0
+    $ chapter1_status = "Расчёт с продавцом завершён"
+    $ chapter1_documents.append("Квитанция УК на ваше имя")
+
     "Вы получаете первую квитанцию на своё имя."
+    "По договорённости вы передаёте продавцу остаток оплаты за квартиру."
 
     "Теперь коммунальные платежи полностью под вашим контролем."
 
@@ -1057,6 +1202,8 @@ label yk_bad_choice:
 
     scene expression player_strit with fade
 
+    $ chapter1_status = "Лицевой счёт не переоформлен"
+    $ chapter1_risks.append("Спор по коммунальным платежам")
     "Вы решили отложить оформление документов."
     "Теперь существует риск споров по коммунальным платежам."
 
@@ -1194,9 +1341,10 @@ label tax_success:
 
     player "Мне одобрили имущественный вычет!"
 
-    "На ваш счёт поступает возврат 13%% стоимости квартиры."
-
-    "Максимальная сумма возврата составила 390 000 ₽."
+    $ chapter1_cash += chapter1_tax_payment
+    $ chapter1_documents.append("Уведомление о вычете")
+    $ chapter1_status = "Налоговый вычет получен"
+    "По условиям этой истории на ваш счёт поступает 390 000 ₽."
 
     $ grant_achievement("law_abiding")
     $ grant_achievement("full_cycle")
@@ -1209,6 +1357,8 @@ label tax_fail:
 
     show expression player_documents_serious as player_sprite with dissolve
 
+    $ chapter1_status = "Нужно уточнить декларацию"
+    $ chapter1_risks.append("Возврат налога отложен")
     "Налоговая обнаружила отсутствие необходимых документов."
 
     "Вам направлен запрос на уточнение декларации."
@@ -1224,14 +1374,21 @@ label final_scene:
     scene expression player_strit with fade
 
     "Вы завершили оформление квартиры."
-    "Лицевой счёт переоформлен, документы в порядке."
+    if chapter1_utilities_updated:
+        "Лицевой счёт переоформлен. Расчёт с продавцом завершён."
+    elif chapter1_payment_due:
+        $ payment_left = chapter1_rubles(chapter1_payment_due)
+        "Лицевой счёт ещё предстоит переоформить. После этого продавцу нужно передать [payment_left]."
     "Теперь вы настоящий собственник."
 
     $ grant_achievement("real_owner")
-
+    $ final_cash = chapter1_rubles(chapter1_cash)
+    "Свободные деньги по итогам главы: [final_cash]."
+    hide screen chapter1_hud
     return
 
 label prison_scene:
+    $ chapter1_status = "Покупка сорвалась"
     scene expression player_robbery with fade
     "Во время ограбления сработала сигнализация."
     "Вы попытались бежать, но охрана заблокировала выходы."
@@ -1244,6 +1401,7 @@ label prison_scene:
     "Ваши мечты о квартире так и остались мечтами..."
     
     pause 2.0
+    hide screen chapter1_hud
     return
 
 label test_map:

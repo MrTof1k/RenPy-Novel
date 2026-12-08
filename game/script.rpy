@@ -188,19 +188,21 @@ init:
 # ТОЧКА ВХОДА
 # ========================================
 label start:
-    
-    # Показываем экран выбора персонажа
     call screen character_select
-    
-    
-    return
 
+    while True:
+        call screen chapter_select
+
+        if _return == "character_select":
+            call screen character_select
+        else:
+            jump expression _return
 
 
 # ========================================
 # ЭКРАН ВЫБОРА ПЕРСОНАЖА
 # ========================================
-screen character_select:
+screen character_select():
     tag menu
     
     # Фон экрана 
@@ -218,6 +220,7 @@ screen character_select:
         
         # Артём
         imagebutton:
+            alt "Артём"
             idle Transform("gui/artem.png", alpha=0.7)  # Полупрозрачный в покое
             hover "gui/artem.png"  # Полностью видимый при наведении
             action [
@@ -243,11 +246,12 @@ screen character_select:
                 SetVariable("player_document", "artem_document"),
                 SetVariable("player_documents_serious", "artem_documents_serious"),
                 SetVariable("player_thinking", "artem_thinking"),
-                ShowMenu("chapter_select")
+                Return()
             ]
         
         # Элин
         imagebutton:
+            alt "Элин"
             idle Transform("gui/elin.png", alpha=0.7)
             hover "gui/elin.png"
             
@@ -274,7 +278,7 @@ screen character_select:
                 SetVariable("player_document", "elin_document"),
                 SetVariable("player_documents_serious", "elin_documents_serious"),
                 SetVariable("player_thinking", "elin_thinking"),
-                ShowMenu("chapter_select")
+                Return()
             ]
     
     # Кнопка "Назад"
@@ -297,15 +301,15 @@ screen chapter_select():
         xalign 0.5
         yalign 0.5
         spacing 20
-        textbutton "Глава 1" action Start("story_kv"):
+        textbutton "Глава 1" action Return("story_kv"):
             style "chapter_button"
             text_style "my_chapter_select_button"
 
-        textbutton "Глава 2" action Start("test_map"):
+        textbutton "Глава 2" action Return("inheritance_start"):
             style "chapter_button"
             text_style "my_chapter_select_button"
 
-        textbutton "Глава 3" action Start("test_map"):
+        textbutton "Глава 3" action Return("test_map"):
             style "chapter_button"
             text_style "my_chapter_select_button"
 
@@ -313,6 +317,6 @@ screen chapter_select():
         xalign 0.5
         yalign 0.95
 
-        textbutton "Назад" action ShowMenu("character_select"):
+        textbutton "Назад" action Return("character_select"):
             style "chapter_button"
             text_style "my_chapter_select_button"
