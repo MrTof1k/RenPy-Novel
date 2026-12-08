@@ -30,9 +30,7 @@ init 10 python:
 
     def inheritance_hero_image(pose):
         if player_gender == "female":
-            if pose == "phone":
-                return "elin_call"
-            return "elin_backpack_doc"
+            return "inheritance_elin_" + pose
 
         return "inheritance_artem_" + pose
 
@@ -49,6 +47,9 @@ image inheritance_living_room = inheritance_background("living_room")
 image inheritance_artem_docs = "Images/inheritance/artem_docs.webp"
 image inheritance_artem_phone = "Images/inheritance/artem_phone.webp"
 image inheritance_artem_egrn = "Images/inheritance/artem_egrn.webp"
+image inheritance_elin_docs = "Images/inheritance/elin_docs.png"
+image inheritance_elin_phone = "Images/inheritance/elin_phone.png"
+image inheritance_elin_egrn = "Images/inheritance/elin_egrn.png"
 image inheritance_dubious = "Images/inheritance/dubious_lawyer.webp"
 image inheritance_dubious_pose = "Images/inheritance/dubious_lawyer_pose.webp"
 image inheritance_notary = "Images/inheritance/notary.webp"
@@ -126,13 +127,20 @@ screen inheritance_note(title, paragraphs):
 
 
 label inheritance_start:
-    $ player = Character(player_name, color="#c8ffc8")
+    play music [
+        "audio/track_1.mp3",
+        "audio/track_2.mp3",
+        "audio/track_3.mp3",
+        "audio/track_4.mp3",
+    ] fadein 1.0 loop
     $ inheritance_balance = inheritance_starting_balance
     $ inheritance_status = "Письмо от нотариуса"
     $ inheritance_documents = ["Копия завещания", "Свидетельство о смерти"]
     $ inheritance_risks = ["Неопределённость долей"]
     $ inheritance_route = ""
     $ inheritance_registered_share = ""
+
+    
 
     scene inheritance_room with fade
     show screen inheritance_hud

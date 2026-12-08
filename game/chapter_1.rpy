@@ -78,6 +78,12 @@ screen chapter1_hud():
 # ОСНОВНАЯ ИСТОРИЯ Главы 1 (квартира)
 # ========================================
 label story_kv:
+    play music [
+        "audio/track_1.mp3",
+        "audio/track_2.mp3",
+        "audio/track_3.mp3",
+        "audio/track_4.mp3",
+    ] fadein 1.0 loop
     default mfc_choice = False
     default bank_choice = False
     default realtor_choice = True 
